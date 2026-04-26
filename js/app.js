@@ -8,6 +8,7 @@ import { renderTrail, unlockNextModule } from './gamificacao/trailManager.js';
 import { renderGuildDashboard } from './gamificacao/leaderboard.js';
 import { renderBadges } from './gamificacao/badges.js';
 import { togglePomodoroWidget, togglePomodoro, resetPomodoro } from './pomodoroManager.js';
+import { submitResultsToAPI } from './apiClient.js';
 
 const APP_CONFIG = {
     PASSING_SCORE: 70,
@@ -27,6 +28,7 @@ let uiState = {
     flashcardFlipped: false,
     currentMode: 'exam', // 'exam', 'review', 'mission'
     currentMissionStageId: null,
+    currentFilters: null,
     lives: 3,
     qTimerInterval: null,
     qTimeRemaining: 45
@@ -199,6 +201,8 @@ async function startQuiz() {
             topic: topicSelect,
             mode: modeInput
         };
+
+        uiState.currentFilters = filters;
 
         const result = await engine.loadQuestions(certId, currentCertInfo.domains, filters, uiState.language);
 
@@ -580,6 +584,18 @@ function finishQuiz() {
     }
 
     const results = engine.getFinalResults();
+
+    // Envia para a API (assíncrono, não bloqueia a UI)
+    const timeSpent = uiState.currentFilters
+        ? (uiState.currentFilters.quantity * 90) - uiState.timeRemaining
+        : 0;
+
+    submitResultsToAPI(results, {
+        mode: uiState.currentFilters?.mode || 'exam',
+        difficulty: uiState.currentFilters?.difficulty || 'all',
+        timeSpentSeconds: Math.max(0, timeSpent),
+    });
+
     const btnNextMission = document.getElementById('btn-next-mission');
     if (btnNextMission) btnNextMission.classList.add('hidden');
 
